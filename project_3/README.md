@@ -35,6 +35,13 @@ questions, and a short write-up of the results and what I learned.
 
 ## Initial Progress
 
-[Fill in before submitting, e.g.: I downloaded the Boston Marathon dataset, loaded it in
-Python, converted the time columns to minutes, and scored Riegel's formula on the 2017
-results as a baseline. Its average error was __ minutes.]
+I downloaded the Boston Marathon 2015–2017 dataset from Kaggle and added it to the
+repository. I then wrote `baseline.py`, which loads the 2017 results, converts the time
+columns to minutes, and scores Riegel's formula as a baseline using each runner's
+half-marathon split. Across 26,393 runners, Riegel's formula had a mean absolute error of
+10.6 minutes (median 6.8 minutes), and only 39.2% of predictions were within 5 minutes of
+the actual finish. On average it predicted runners would finish 7.7 minutes faster than
+they did, which suggests most runners slow down in the second half. The gap between the
+mean and median error shows a small group of runners who slowed down dramatically; the
+worst case ran a 99-minute half but finished in 407 minutes. These are the numbers my
+models will need to beat.
