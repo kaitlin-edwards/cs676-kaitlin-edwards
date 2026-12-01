@@ -42,6 +42,6 @@ half-marathon split. Across 26,393 runners, Riegel's formula had a mean absolute
 10.6 minutes (median 6.8 minutes), and only 39.2% of predictions were within 5 minutes of
 the actual finish. On average it predicted runners would finish 7.7 minutes faster than
 they did, which suggests most runners slow down in the second half. The gap between the
-mean and median error shows a small group of runners who slowed down dramatically; the
+mean and median error shows a small group of runners who slowed down dramatically, where the
 worst case ran a 99-minute half but finished in 407 minutes. These are the numbers my
 models will need to beat.
