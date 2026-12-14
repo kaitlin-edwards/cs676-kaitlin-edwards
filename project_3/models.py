@@ -36,15 +36,21 @@ for name, features in feature_sets.items():
 
 from sklearn.model_selection import cross_val_score
 from sklearn.tree import DecisionTreeRegressor
+from sklearn.model_selection import KFold
 
 features = ["age", "female", "half"]
 
 # Several depths w/ 5-fold cross validation on training set years only
-print ("\nDecision tree depth search (5-fold CV on 2015+2016):")
-best_depth, best_cv = None, float ("inf")
+# Shuffle first: the CSVs are sorted by finish place, so unshuffled folds
+# would each hold a narrow band of finish times
+kf = KFold(n_splits=5, shuffle=True, random_state=0)
+
+print("\nDecision tree depth search (5-fold CV on 2015+2016):")
+best_depth, best_cv = None, float("inf")
 for depth in [2, 4, 6, 8, 10, 12]:
     tree = DecisionTreeRegressor(max_depth=depth, random_state=0)
-    scores=cross_val_score(tree, train[features], train["finish"], cv=5, scoring="neg_mean_absolute_error")
+    scores = cross_val_score(tree, train[features], train["finish"],
+                             cv=kf, scoring="neg_mean_absolute_error")
 
     cv_mae = -scores.mean()
     print(f"Depth {depth:2d}: CV MAE = {cv_mae:.2f} minutes")
@@ -56,4 +62,3 @@ tree = DecisionTreeRegressor(max_depth=best_depth, random_state=0)
 tree.fit(train[features], train["finish"])
 test_mae = mean_absolute_error(test["finish"], tree.predict(test[features]))
 print(f"\nDecision tree (halfway, depth {best_depth}): 2017 MAE: {test_mae:.2f} minutes")
-
