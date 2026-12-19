@@ -14,7 +14,7 @@ Runners often use Riegel's formula, a simple rule of thumb, to project a maratho
 I used the Boston Marathon 2015–2017 results dataset from Kaggle, which has about 26,500 runners per year with their age, gender, 5K split times and official finish time. I trained on 2015 and 2016 (53,183 runners) and held out 2017 (26,393 runners) as the test set. Times were converted from H:MM:SS text to minutes, and runners missing a half split or finish time were dropped.
 
 ## Approach
-Exploration (explore.py): I examined the data before modeling and the half split was by far the strongest predictor of finish time (correlation 0.95, against 0.22 for age and 0.25 for gender). Almost every runner slowed down in the second half, with only 4.5% running an even or faster second half. The median finish-to-half ratio also increased from 2.07 in 2015 to 2.13 in 2017, while Riegel's formula assumes 2.085. Weather was a likely factor: 2015 was cold and rainy, while 2016 and 2017 were unusually warm.
+Exploration (explore.py): I examined the data before modeling and the half split was by far the strongest predictor of finish time (correlation 0.95, against 0.22 for age and 0.25 for gender). Almost every runner slowed down in the second half, with only 4.5% running an even or faster second half. The median finish-to-half ratio also increased from 2.07 in 2015 to 2.13 in 2017, while Riegel's formula assumes 2.085. Weather could be a factor factor: 2015 was cold and rainy, while 2016 and 2017 were warmer.
 
 Baseline (baseline.py): I applied Riegel's formula, T2 = T1 × (D2 / D1)^1.06, to each 2017 runner's half split to establish a baseline for the models.
 
@@ -25,19 +25,16 @@ AI coach (agent.py): The linear regression is wrapped in a predict_finish tool a
 ## Results
 All errors are mean absolute error (MAE) in minutes on the 2017 test set
 
-Model                           Features                  2017 MAE
+| Model | Features | 2017 MAE (min) |
+| --- | --- | --- |
+| Linear regression (pre-race) | age, gender | 29.4 |
+| Riegel's formula | half split | 10.6 |
+| Decision tree (depth 8) | age, gender, half split | 9.39 |
+| Linear regression | age, gender, half split | 9.35 |
 
-Linear regression (pre-race)    age, gender                 29.4
+Both models beat Riegel's formula, and the half split matters more than age and gender, leaving it out triples the error (29.4 vs 9.35 minutes). Linear regression edged out the decision tree and is simpler to explain, so I used it for the agent.
 
-Riegel's formula                half split                  10.6
-
-Decision tree (depth 8)     age, gender, half split         9.39
-
-Linear regression           age, gender, half split         9.35
-
-Both models beat Riegel's formula, and the half split matters more than age and gender, leaving it out increases the error quite a lot. Linear regression edged out the decision tree and is simpler to explain, so I used it for the agent.
-
-The tree's cross-validation error (about 8.3 minutes at depths 6–8) was lower than its 2017 test error, and all models predicted 2017 runners about 3 minutes too fast, which likely reflects the warmer conditions in 2017, when runners slowed down more than in the training years.
+The tree's cross-validation error (about 8.3 minutes at depths 6–8) was lower than its 2017 test error, and all models predicted 2017 runners about 3 minutes too fast, because runners in 2017 slowed down more in the second half than runners in the training years did
 
 The agent's behaviour is demonstrated in transcripts.md. It called the model when it had the required details, asked for missing age or gender instead of guessing, and did not call the model for general pacing questions.
 
@@ -46,44 +43,41 @@ Testing also exposed an important problem: when given a 3:30 half split, the mod
 ## How to Run
 The project uses Python 3.14 and uv. Dependencies are listed in the repository's pyproject.toml. From the repository root:
 
+```powershell
 uv sync
 cd project_3
 uv run python explore.py     # exploration and summary stats
 uv run python baseline.py    # Riegel baseline on 2017
 uv run python models.py      # linear regression and decision tree
+```
 
 The AI coach requires an Anthropic API key, set as an environment variable (never committed to the repo). On Windows PowerShell:
 
+
+```powershell
 $env:ANTHROPIC_API_KEY = "your-key-here"
 uv run python agent.py
+```
 
 ## Project Files 
 
-File                What it does
-
-explore.py          Summary stats and data exploration
-
-baseline.py         Scores Riegel's formula on 2017
-
-models.py           Trains and compares linear regression and a decision tree
-
-agent.py            The AI running coach, using the model as a tool for Claude
-
-transcripts.md      Example coach sessions and observations
-
-data/               Boston Marathon 2015–2017 results from Kaggle
-
+| File | What it does |
+| --- | --- |
+| explore.py | Summary stats and data exploration |
+| baseline.py | Scores Riegel's formula on 2017 |
+| models.py | Trains and compares linear regression and a decision tree |
+| agent.py | The AI running coach, using the model as a tool for Claude |
+| transcripts.md | Example coach sessions and observations |
+| data/ | Boston Marathon 2015–2017 results from Kaggle |
 
 ## Conclusions and Limitations
+A linear regression using age, gender and half split beats Riegel's formula by about 1.2 minutes on average, although the typical error is still around 9 minutes. These three features can't predict who will fade badly in the second half, so changing the model type alone is unlikely to make a major difference.
 
-A linear regression using age, gender and half split beats Riegel's formula by about 1.2 minutes on average, although the typical error is still around 9 minutes. These three features cannot predict who will fade badly in the second half, so changing the model type alone is unlikely to make a major difference.
+The model is trained only on Boston, a hilly course with qualified runners, so predictions for slower runners or flatter courses may be less reliable. The model also can't account for race-day conditions that change from year to year, which may explain why the amount of second-half slowdown varied between 2015 and 2017.
 
-Later race splits are much stronger predictors: using the 30K split drops the linear regression MAE to 4.8 minutes, and using the 35K split drops it to 2.6 minutes. A natural next step would be to let the coach answer questions at different race checkpoints.
-
-The model is trained only on Boston, a hilly course with qualified runners, so predictions for slower runners or flatter courses may be less reliable. Neither the model nor Riegel's formula accounts for weather, which appears to affect how much runners slow down.
-
-Reflection
-
+## Reflection
 The biggest lesson was that a model being right isn't enough if the system around it handles its output badly. My regression gave the correct finish time for a 3:30 half, but the agent did its own calculations on top of it and gave a pace that was wrong by more than six minutes per mile. Moving every calculation into the tool fixed it, and it showed me why the AI layer needs to rely on the model rather than reason on its own.
 
-I also learned that cross-validation needs the data to be shuffled first. The results files are sorted by finish place, so my first cross-validation put only fast or only slow runners in each fold, which inflated the error and picked the wrong tree depth. Exploring the data also explained why every model was about 3 minutes too optimistic on 2017: runners that year slowed down more than in the training years. Smaller challenges included an OpenBLAS memory error on Windows and keeping the project's scope small enough to finish properly.
+I also learned that cross-validation needs the data to be shuffled first. The results files are sorted by finish place, so my first cross-validation put only fast or only slow runners in each fold, which inflated the error and picked the wrong tree depth. Exploring the data also explained why every model was about 3 minutes too optimistic on 2017: runners that year slowed down more than in the training years. 
+
+In future, including additional time points, such as 30k and 35k, would help to improve predictions, particularly for the second half of the race where runners typically slow down.
