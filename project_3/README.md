@@ -14,7 +14,7 @@ Runners often use Riegel's formula, a simple rule of thumb, to project a maratho
 I used the Boston Marathon 2015–2017 results dataset from Kaggle, which has about 26,500 runners per year with their age, gender, 5K split times and official finish time. I trained on 2015 and 2016 (53,183 runners) and held out 2017 (26,393 runners) as the test set. Times were converted from H:MM:SS text to minutes, and runners missing a half split or finish time were dropped.
 
 ## Approach
-Exploration (explore.py): I examined the data before modeling and the half split was by far the strongest predictor of finish time (correlation 0.95, against 0.22 for age and 0.25 for gender). Almost every runner slowed down in the second half, with only 4.5% running an even or faster second half. The median finish-to-half ratio also increased from 2.07 in 2015 to 2.13 in 2017, while Riegel's formula assumes 2.085. Weather could be a factor factor: 2015 was cold and rainy, while 2016 and 2017 were warmer.
+Exploration (explore.py): I examined the data before modeling and the half split was by far the strongest predictor of finish time (correlation 0.95, against 0.22 for age and 0.25 for gender). Almost every runner slowed down in the second half, with only 4.5% running an even or faster second half. The median finish-to-half ratio also increased from 2.07 in 2015 to 2.13 in 2017, while Riegel's formula assumes 2.085. Weather could be a factor: 2015 was cold and rainy, while 2016 and 2017 were warmer.
 
 Baseline (baseline.py): I applied Riegel's formula, T2 = T1 × (D2 / D1)^1.06, to each 2017 runner's half split to establish a baseline for the models.
 
@@ -23,7 +23,7 @@ Models (models.py): I compared linear regression and a decision tree, both using
 AI coach (agent.py): The linear regression is wrapped in a predict_finish tool and connected to Claude through the Anthropic API. The tool returns the predicted finish, pace per mile and km, a likely range based on training errors, a Riegel estimate for comparison, and a warning when the half split is outside the training data. Claude is instructed to use the tool for predictions, ask for missing details and rely on the numbers it returns.
 
 ## Results
-All errors are mean absolute error (MAE) in minutes on the 2017 test set
+All errors are mean absolute error (MAE) in minutes on the 2017 test set.
 
 | Model | Features | 2017 MAE (min) |
 | --- | --- | --- |
@@ -32,13 +32,13 @@ All errors are mean absolute error (MAE) in minutes on the 2017 test set
 | Decision tree (depth 8) | age, gender, half split | 9.39 |
 | Linear regression | age, gender, half split | 9.35 |
 
-Both models beat Riegel's formula, and the half split matters more than age and gender, leaving it out triples the error (29.4 vs 9.35 minutes). Linear regression edged out the decision tree and is simpler to explain, so I used it for the agent.
+Both models beat Riegel's formula, and the half split matters more than age and gender: leaving it out triples the error (29.4 vs 9.35 minutes). Linear regression edged out the decision tree and is simpler to explain, so I used it for the agent.
 
 The tree's cross-validation error (about 8.3 minutes at depths 6–8) was lower than its 2017 test error, and all models predicted 2017 runners about 3 minutes too fast, because runners in 2017 slowed down more in the second half than runners in the training years did
 
 The agent's behaviour is demonstrated in transcripts.md. It called the model when it had the required details, asked for missing age or gender instead of guessing, and did not call the model for general pacing questions.
 
-Testing also exposed an important problem: when given a 3:30 half split, the model correctly predicted a 7:36 finish, but Claude calculated the pace itself and returned 10:50 per mile instead of 17:24. It also failed to warn that the half split was far outside the training data. This was fixed this by moving the calculations into the tool, which now returns the pace, likely range and out-of-range warning. Sessions 3 and 4 of the transcripts show the same question before and after the fix.
+Testing also exposed an important problem: when given a 3:30 half split, the model correctly predicted a 7:36 finish, but Claude calculated the pace itself and returned 10:50 per mile instead of 17:24. It also failed to warn that the half split was far outside the training data. This was fixed by moving the calculations into the tool, which now returns the pace, likely range and out-of-range warning. Sessions 3 and 4 of the transcripts show the same question before and after the fix.
 
 ## How to Run
 The project uses Python 3.14 and uv. Dependencies are listed in the repository's pyproject.toml. From the repository root:
@@ -80,4 +80,4 @@ The biggest lesson was that a model being right isn't enough if the system aroun
 
 I also learned that cross-validation needs the data to be shuffled first. The results files are sorted by finish place, so my first cross-validation put only fast or only slow runners in each fold, which inflated the error and picked the wrong tree depth. Exploring the data also explained why every model was about 3 minutes too optimistic on 2017: runners that year slowed down more than in the training years. 
 
-In future, including additional time points, such as 30k and 35k, would help to improve predictions, particularly for the second half of the race where runners typically slow down.
+In future, including additional time points, such as the 30K and 35K splits, would help to improve predictions, particularly for the second half of the race where runners typically slow down.
